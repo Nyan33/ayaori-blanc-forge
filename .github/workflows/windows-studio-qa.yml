@@ -49,7 +49,7 @@ jobs:
           if ((Get-FileHash $studioZip).Hash -ne '859a1733392d57b7ede2f047b3800c140655c54d4e7c93c49fc29e8538ac72b3') { throw 'Studio SHA-256 mismatch' }
           Expand-Archive $pluginZip -DestinationPath qa-input/plugin
           Expand-Archive $studioZip -DestinationPath qa-input/studio
-          $pkg = (Resolve-Path 'qa-input/plugin/BlancForge.ayplug').Path
+          $pkg = (Resolve-Path 'qa-input/plugin/BlancForge.ayplug').Path.Replace([char]92, [char]47)
           $m = Get-Content "$pkg/manifest.json" -Raw | ConvertFrom-Json
           $ed = Get-Content "$pkg/editor.json" -Raw | ConvertFrom-Json
           if ($m.id -ne 'org.ayaori.blanc-forge' -or $m.version -ne '1.0.0' -or $m.target -ne 'windows-x86_64' -or $m.abi -ne 2 -or $ed.abi -ne 1 -or $ed.id -ne $m.id -or $m.module -ne 'BlancForge.dll' -or $ed.module -ne 'ForgePanel.dll' -or $ed.processorSha256 -ne $m.sha256) { throw 'Unexpected manifest or editor ABI' }
