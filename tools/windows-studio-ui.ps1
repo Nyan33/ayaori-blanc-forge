@@ -82,7 +82,15 @@ function Mouse([uint32]$flag) {
 function Click-Control($item) {
     $b=$item.Current.BoundingRectangle
     $label=$item.Current.Name
-    Move-To ([int]($b.Left+$b.Width*.5)) ([int]($b.Top+$b.Height*.5))
+    $x=[int]($b.Left+$b.Width*.5); $y=[int]($b.Top+$b.Height*.5)
+    $hit=[ForgeNative]::Pid([ForgeNative]::WindowFromPoint([ForgeNative+Point]::new($x,$y)))
+    if ($hit -ne $proc.Id -and $label -in @('Apply and rescan','Export')) {
+        if ([ForgeNative]::Pid([ForgeNative]::GetForegroundWindow()) -ne $proc.Id) { throw 'Studio lost input focus' }
+        $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Write-Host "Invoked Studio action through accessibility (pointer occluded): $label"
+        return
+    }
+    Move-To $x $y
     Mouse 2
     Mouse 4
     Write-Host "Clicked Studio control: $label"
