@@ -134,17 +134,22 @@ function Difference($a,$b,$g,[int]$x0,[int]$x1,[int]$y0,[int]$y1) {
 try {
     $intro=Find-UI '^Skip setup$' 'Button' 9000
     if ($intro) { Click-Control $intro }
-    Click-Control (Require-UI '^Options$' 'MenuItem')
+    $options=Find-UI '^Options$' 'MenuItem' 700
+    if (!$options) {
+        Click-Control (Require-UI '^Main menu$' 'Button')
+        $options=Require-UI '^Options$' 'MenuItem'
+    }
+    Click-Control $options
     Click-Control (Require-UI '^Plug-in folders' 'MenuItem')
     Enter-Value (Require-UI '^Folder path$' 'Edit') (Split-Path $Bundle)
     Click-Control (Require-UI '^Add$' 'Button')
     Click-Control (Require-UI '^Apply and rescan$' 'Button')
-    Click-Control (Require-UI '^Add$' 'MenuItem')
-    Click-Control (Require-UI '^Add Plug-in' 'MenuItem')
+    Click-Control (Require-UI '^Add instrument track$' 'Button')
     Enter-Value (Require-UI '^Search plug-in names$' 'Edit') 'Blanc Forge'
     Click-Control (Require-UI '^Blanc Forge' 'ListItem')
     Click-Control (Require-UI '^(Add track|Add instrument track)$' 'Button')
     Click-Control (Require-UI '^Also allow this editor$' 'CheckBox')
+    Click-Control (Require-UI '^Remember this exact installation' 'CheckBox')
     Click-Control (Require-UI '^Trust and load$' 'Button')
     $panel=Find-Panel
     if (![ForgeNative]::SetWindowPos($panel,[IntPtr]::Zero,8,7,1000,725,0x0044)) {
@@ -188,6 +193,62 @@ try {
     Start-Sleep -Milliseconds 220
     if ($proc.HasExited -or [ForgeNative]::IsWindowVisible($panel)) { throw 'Native close behavior failed' }
     Write-Host 'PASS: original shipped Studio executable, real separate Win32 3D window, pointer orbit and kick, knob, close'
+    # Avoid coordinates in Piano Roll: create a fixed original note pattern as
+    # a normal project, then use the released DAW's standard export dialog.
+    $m=Get-Content (Join-Path $Bundle 'manifest.json') -Raw | ConvertFrom-Json
+    $songPath=Join-Path $Output 'Blanc Forge Windows QA.ayaori'
+    $sampleProject=@'
+{"schema":15,"ppq":960,"meter":[4,4],"bpm":120,"nextId":16,"tracks":[{"id":1,"gain":76,"mute":0,"clips":[{"id":1,"start":0,"notes":[[7,0,240,35,111],[8,480,240,42,68],[9,960,240,38,116],[10,1440,240,42,88],[11,1920,240,36,108],[12,2160,240,35,103],[13,2400,240,48,105],[14,2880,240,40,120],[15,3120,240,49,92]]},{"id":2,"start":15360,"notes":[]}]},{"id":2,"gain":76,"mute":0,"clips":[{"id":3,"start":0,"notes":[]},{"id":4,"start":15360,"notes":[]}]},{"id":3,"gain":76,"mute":0,"clips":[{"id":5,"start":0,"notes":[]},{"id":6,"start":15360,"notes":[]}]},{"id":4,"gain":76,"mute":0,"clips":[{"id":0,"start":0,"notes":[]},{"id":0,"start":15360,"notes":[]}]},{"id":5,"gain":76,"mute":0,"clips":[{"id":0,"start":0,"notes":[]},{"id":0,"start":15360,"notes":[]}]},{"id":6,"gain":76,"mute":0,"clips":[{"id":0,"start":0,"notes":[]},{"id":0,"start":15360,"notes":[]}]},{"id":7,"gain":76,"mute":0,"clips":[{"id":0,"start":0,"notes":[]},{"id":0,"start":15360,"notes":[]}]},{"id":8,"gain":76,"mute":0,"clips":[{"id":0,"start":0,"notes":[]},{"id":0,"start":15360,"notes":[]}]},{"id":9,"gain":76,"mute":0,"clips":[{"id":0,"start":0,"notes":[]},{"id":0,"start":15360,"notes":[]}]},{"id":10,"gain":76,"mute":0,"clips":[{"id":0,"start":0,"notes":[]},{"id":0,"start":15360,"notes":[]}]},{"id":11,"gain":76,"mute":0,"clips":[{"id":0,"start":0,"notes":[]},{"id":0,"start":15360,"notes":[]}]},{"id":12,"gain":76,"mute":0,"clips":[{"id":0,"start":0,"notes":[]},{"id":0,"start":15360,"notes":[]}]},{"id":13,"gain":76,"mute":0,"clips":[{"id":0,"start":0,"notes":[]},{"id":0,"start":15360,"notes":[]}]},{"id":14,"gain":76,"mute":0,"clips":[{"id":0,"start":0,"notes":[]},{"id":0,"start":15360,"notes":[]}]},{"id":15,"gain":76,"mute":0,"clips":[{"id":0,"start":0,"notes":[]},{"id":0,"start":15360,"notes":[]}]},{"id":16,"gain":76,"mute":0,"clips":[{"id":0,"start":0,"notes":[]},{"id":0,"start":15360,"notes":[]}]}],"automation":[],"samples":[],"signatures":[],"balance":[50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,100],"rackSchema":6,"rack":{"instruments":[[0,"",0,0,-60],[0,"",0,0,-60],[0,"",0,0,-60],[0,"",0,0,-60],[0,"",0,0,-60],[0,"",0,0,-60],[0,"",0,0,-60],[0,"",0,0,-60],[0,"",0,0,-60],[0,"",0,0,-60],[0,"",0,0,-60],[0,"",0,0,-60],[0,"",0,0,-60],[0,"",0,0,-60],[0,"",0,0,-60],[0,"",0,0,-60]],"chains":[[1,0],[1,0],[1,0],[1,0],[1,0],[1,0],[1,0],[1,0],[1,0],[1,0],[1,0],[1,0],[1,0],[1,0],[1,0],[1,0],[1,0]]},"vst3":[],"vst3fx":[],"ayplug":[[1,"org.ayaori.blanc-forge","@PLUGIN-SHA@",0,0,0,"424c463101000000160000004c0400005c8f423f4d040000f6285c3f4e0400003d0a573f4f040000cdcc4c3f500400006666263f5104000014ae473f520400000000003f53040000b81e053f540400005c8f423f550400003333333f560400003d0a173f57040000295c0f3f5804000052b89e3e59040000e17a543f5a0400000ad7233f5b040000e17a943e5c0400000000003f5d0400000000003f5e0400000000003f5f0400000000000060040000000000006104000000000000"]],"playlist":{"cycle":[0,0],"channels":[[1,"426c616e6320466f726765",0],[0,"",0],[0,"",0],[0,"",0],[0,"",0],[0,"",0],[0,"",0],[0,"",0],[0,"",0],[0,"",0],[0,"",0],[0,"",0],[0,"",0],[0,"",0],[0,"",0],[0,"",0]],"clips":[],"scale":[0,0,0],"minimumTicks":0}}
+'@
+    [IO.File]::WriteAllText($songPath,$sampleProject.Replace('@PLUGIN-SHA@',$m.sha256),[Text.UTF8Encoding]::new($false))
+    $proc.Kill()
+    $proc.WaitForExit()
+    $proc=Start-Process -FilePath $Studio -WorkingDirectory (Split-Path $Studio) -ArgumentList ('"'+$songPath+'"') -PassThru
+    $loaded=Require-UI '^Blanc Forge Windows QA' 'Window'
+    if ([ForgeNative]::Pid([ForgeNative]::GetForegroundWindow()) -ne $proc.Id) { throw 'Fixture did not get focus' }
+    [System.Windows.Forms.SendKeys]::SendWait('^+r')
+    $wav=Join-Path $Output 'studio-blanc-forge.wav'
+    Enter-Value (Require-UI '^Export destination$' 'Edit') $wav
+    Click-Control (Require-UI '^Export$' 'Button')
+    $wait=[Diagnostics.Stopwatch]::StartNew()
+    while (!(Test-Path $wav -PathType Leaf) -and $wait.ElapsedMilliseconds -lt 25000) { Start-Sleep -Milliseconds 100 }
+    if (!(Test-Path $wav -PathType Leaf)) { throw 'Studio did not export the WAV' }
+    $bytes=[IO.File]::ReadAllBytes($wav)
+    if ($bytes.Length -lt 100000 -or [Text.Encoding]::ASCII.GetString($bytes,0,4) -ne 'RIFF' -or
+        [Text.Encoding]::ASCII.GetString($bytes,8,4) -ne 'WAVE') { throw 'Expected a full Studio WAV' }
+    $offset=12;$peak=0.0;$rate=0;$channel=0;$bits=0;$fmt=0;$source=0
+    while ($offset+8 -le $bytes.Length) {
+        $key=[Text.Encoding]::ASCII.GetString($bytes,$offset,4)
+        $n=[BitConverter]::ToUInt32($bytes,$offset+4)
+        if ($offset+8+$n -gt $bytes.Length) { throw 'Truncated WAV chunk' }
+        if ($key -eq 'fmt ') {
+            if ($n -lt 16) { throw 'Short WAV format chunk' }
+            $fmt=[BitConverter]::ToUInt16($bytes,$offset+8)
+            $channel=[BitConverter]::ToUInt16($bytes,$offset+10)
+            $rate=[BitConverter]::ToUInt32($bytes,$offset+12)
+            $bits=[BitConverter]::ToUInt16($bytes,$offset+22)
+            if ($fmt -eq 65534 -and $n -ge 40) { $fmt=[BitConverter]::ToUInt16($bytes,$offset+32) }
+        }
+        if ($key -eq 'data') {
+            if ($channel -ne 2 -or $rate -ne 48000 -or $bits -notin 16,24,32) { throw 'Unexpected Studio WAV format' }
+            $stride=$bits/8;$source=$n
+            for($i=$offset+8;$i -lt $offset+8+$n;$i+=$stride) {
+                if ($bits -eq 16 -and $fmt -eq 1) { $v=[BitConverter]::ToInt16($bytes,$i)/32768.0 }
+                elseif ($bits -eq 24 -and $fmt -eq 1) {
+                    $v=[BitConverter]::ToInt32([byte[]]@(0,$bytes[$i],$bytes[$i+1],$bytes[$i+2]),0)/2147483648.0
+                }
+                elseif ($bits -eq 32 -and $fmt -eq 3) { $v=[BitConverter]::ToSingle($bytes,$i) }
+                else { throw 'Unsupported Studio WAV encoding' }
+                if ([Double]::IsNaN($v) -or [Double]::IsInfinity($v)) { throw 'Non-finite Studio output' }
+                $peak=[Math]::Max($peak,[Math]::Abs($v))
+            }
+            break
+        }
+        $offset+=8+$n+($n%2)
+    }
+    if (!$source -or $peak -lt 0.02 -or $peak -gt 1.0) { throw "Silent or invalid Studio PCM, peak=$peak" }
+    Write-Host "PASS: exact official Studio exports audible-level stereo PCM from this Windows plug-in, 48 kHz, peak=$peak bytes=$source"
+
 } catch {
     Elements | ForEach-Object {
         try { "$($_.Current.ControlType.ProgrammaticName) | $($_.Current.Name) | $($_.Current.AutomationId)" } catch {}
