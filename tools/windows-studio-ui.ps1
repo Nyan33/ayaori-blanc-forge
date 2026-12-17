@@ -8,7 +8,7 @@ if ($env:GITHUB_ACTIONS -ne 'true') { throw 'This UI fixture is for an isolated 
 $Studio = (Resolve-Path $Studio).Path
 $Bundle = (Resolve-Path $Bundle).Path
 $Output = (New-Item -ItemType Directory -Force $Output).FullName
-Add-Type -AssemblyName System.Drawing,UIAutomationClient,UIAutomationTypes
+Add-Type -AssemblyName System.Drawing,UIAutomationClient,UIAutomationTypes,System.Windows.Forms
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
@@ -152,8 +152,16 @@ try {
     Enter-Value (Require-UI '^Folder path$' 'Edit') (Split-Path $Bundle)
     Click-Control (Require-UI '^Add$' 'Button')
     Click-Control (Require-UI '^Apply and rescan$' 'Button')
-    Click-Control (Require-UI '^Add instrument track$' 'Button')
-    Enter-Value (Require-UI '^Search plug-in names$' 'Edit') 'Blanc Forge'
+    [void](Require-UI '^Add instrument track$' 'Button')
+    if ([ForgeNative]::Pid([ForgeNative]::GetForegroundWindow()) -ne $proc.Id) { throw 'Studio lost input focus after options' }
+    [System.Windows.Forms.SendKeys]::SendWait('^+t')
+    $pickerSearch=Find-UI '^Search plug-in names$' 'Edit' 3000
+    if (!$pickerSearch) {
+        $addTrack=Require-UI '^Add instrument track$' 'Button'
+        $addTrack.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        $pickerSearch=Require-UI '^Search plug-in names$' 'Edit'
+    }
+    Enter-Value $pickerSearch 'Blanc Forge'
     Click-Control (Require-UI '^Blanc Forge' 'ListItem')
     Click-Control (Require-UI '^(Add track|Add instrument track)$' 'Button')
     Click-Control (Require-UI '^Also allow this editor$' 'CheckBox')
@@ -196,7 +204,6 @@ try {
     if ($knobD.changed -lt 4) { throw 'Native knob did not visibly change' }
     # Alt+F4 is sent only after confirming the foreground window is the native pad.
     if ([ForgeNative]::GetForegroundWindow() -ne $panel) { throw 'Native editor lost focus' }
-    Add-Type -AssemblyName System.Windows.Forms
     [System.Windows.Forms.SendKeys]::SendWait('%{F4}')
     Start-Sleep -Milliseconds 220
     if ($proc.HasExited -or [ForgeNative]::IsWindowVisible($panel)) { throw 'Native close behavior failed' }
