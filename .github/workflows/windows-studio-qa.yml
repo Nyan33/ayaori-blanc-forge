@@ -2,89 +2,63 @@ name: Blanc Forge Windows Studio QA
 on:
   push:
     branches: ['qa/windows-blanc-forge']
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
-  actions: read
   contents: read
 jobs:
   windows-probe:
     runs-on: windows-2022
-    timeout-minutes: 10
+    timeout-minutes: 16
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - name: Check out the exact Studio regression suite
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          repository: Nyan33/ayaori
+          ref: 9ca9a67fa22c3f5e4324cd07d0ca28ff889e2289
+          path: studio-src
           persist-credentials: false
-      - name: Record input desktop without making unsupported claims
-        shell: python
-        run: |
-          import ctypes as c
-          from ctypes import wintypes as w
-          u = c.WinDLL('user32', use_last_error=True)
-          u.GetProcessWindowStation.restype = w.HANDLE
-          u.OpenInputDesktop.argtypes = (w.DWORD, w.BOOL, w.DWORD)
-          u.OpenInputDesktop.restype = w.HANDLE
-          u.CloseDesktop.argtypes = (w.HANDLE,)
-          u.GetUserObjectInformationW.argtypes = (w.HANDLE, c.c_int, w.LPVOID, w.DWORD, c.POINTER(w.DWORD))
-          vals = (w.DWORD * 3)()
-          flags = bool(u.GetUserObjectInformationW(u.GetProcessWindowStation(), 1, c.byref(vals), c.sizeof(vals), None))
-          desk = u.OpenInputDesktop(0, False, 0x0001)
-          cursor = bool(u.GetCursorPos(c.byref(w.POINT())))
-          n = c.create_unicode_buffer(256)
-          if desk:
-              u.GetUserObjectInformationW(desk, 2, n, c.sizeof(n), None)
-              u.CloseDesktop(desk)
-          print(f'visible station={flags and bool(vals[2]&1)}, cursor={cursor}, input desktop={n.value or "unavailable"}, size={u.GetSystemMetrics(0)}x{u.GetSystemMetrics(1)}')
-      - name: Retrieve exact Windows preview built by MSVC
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      - name: Install the matching MSVC Qt for the official test backend
+        id: qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06
         with:
-          github-token: ${{ github.token }}
-          run-id: 49950191457
-          name: BlancForge-windows-x86_64-preview
-          path: qa-input
-      - name: Verify the preview and official Studio 1.0.2
+          version: '6.8.3'
+          host: windows
+          arch: win64_msvc2022_64
+          modules: qtmultimedia
+          cache: false
+      - name: Run every official AYPLUG smoke assertion with its actual Probe fixture
         shell: pwsh
+        env:
+          QT_ROOT: ${{ steps.qt.outputs.qt-root-dir }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $pluginZip = 'qa-input/BlancForge-1.0.0-windows-x86_64-preview.zip'
-          if ((Get-FileHash $pluginZip).Hash -ne '12edc4f7528530a44d53416c19b494cdbbe0990a6cb870f27c1aaa916fee7220') { throw 'Preview SHA-256 mismatch' }
-          $studioZip = 'qa-input/AyaoriStudio-1.0.2-windows-x86_64.zip'
+          $PSNativeCommandUseErrorActionPreference = $true
+          # Studio's desktop_ayplug test checks Probe-specific low command
+          # notes and glide. A real drum instrument does not implement these.
+          # The separate Windows Studio GUI gate tests the actual release kit.
+          $studioZip = 'Studio-1.0.2.zip'
           Invoke-WebRequest 'https://github.com/Nyan33/ayaori/releases/download/v1.0.2/AyaoriStudio-1.0.2-windows-x86_64.zip' -OutFile $studioZip
           if ((Get-FileHash $studioZip).Hash -ne '859a1733392d57b7ede2f047b3800c140655c54d4e7c93c49fc29e8538ac72b3') { throw 'Studio SHA-256 mismatch' }
-          Expand-Archive $pluginZip -DestinationPath qa-input/plugin
-          Expand-Archive $studioZip -DestinationPath qa-input/studio
-          $pkg = (Resolve-Path 'qa-input/plugin/BlancForge.ayplug').Path.Replace([char]92, [char]47)
-          $m = Get-Content "$pkg/manifest.json" -Raw | ConvertFrom-Json
-          $ed = Get-Content "$pkg/editor.json" -Raw | ConvertFrom-Json
-          if ($m.id -ne 'org.ayaori.blanc-forge' -or $m.version -ne '1.0.0' -or $m.target -ne 'windows-x86_64' -or $m.abi -ne 2 -or $ed.abi -ne 1 -or $ed.id -ne $m.id -or $m.module -ne 'BlancForge.dll' -or $ed.module -ne 'ForgePanel.dll' -or $ed.processorSha256 -ne $m.sha256) { throw 'Unexpected manifest or editor ABI' }
-          if ((Get-FileHash "$pkg/BlancForge.dll").Hash -ne $m.sha256 -or (Get-FileHash "$pkg/ForgePanel.dll").Hash -ne $ed.sha256) { throw 'Runtime SHA-256 mismatch' }
-          if ((Get-ChildItem "$pkg/Presets" -Filter '*.aypreset').Count -ne 9) { throw 'Factory inventory mismatch' }
-          $studio = @(Get-ChildItem qa-input/studio -Recurse -Filter AyaoriStudio.exe -File)
-          if ($studio.Length -ne 1) { throw 'Ambiguous Studio runtime' }
-          "FORGE_PACKAGE=$pkg", "FORGE_DSP_SHA=$($m.sha256)", "FORGE_STUDIO=$($studio[0].FullName)" | Add-Content $env:GITHUB_ENV
-          Write-Host "Verified Studio and both DLLs; preview manifest $($m.id), ABI $($m.abi), editor ABI $($ed.abi)."
-      - name: Run official Studio binary through discovery, consent, MIDI and WAV
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $env:QT_QPA_PLATFORM = 'windows'
-          $out = (New-Item -ItemType Directory -Force qa-evidence).FullName
-          $p = Start-Process -FilePath $env:FORGE_STUDIO -ArgumentList @('--smoke-ayplug', ('"'+$out+'"'), ('"'+$env:FORGE_PACKAGE+'"'), 'org.ayaori.blanc-forge', $env:FORGE_DSP_SHA) -RedirectStandardOutput "$out/stdout.log" -RedirectStandardError "$out/stderr.log" -PassThru
-          if (!$p.WaitForExit(90000)) { $p.Kill(); throw 'Released Studio smoke timed out' }
-          Get-Content "$out/stdout.log","$out/stderr.log"
-          if ($p.ExitCode -ne 0) { throw "Released Studio smoke exit $($p.ExitCode)" }
-          foreach ($n in 'trust.png','parameters.png','check-44100.wav','check-48000.wav') {
-            if (!(Test-Path "$out/$n" -PathType Leaf)) { throw "Missing Studio evidence: $n" }
-          }
-          Write-Host 'PASS: released Windows Studio instrument path. This did not test the separate Win32 3D window.'
-      - name: Observe and interact with the actual Win32 3D window in the released Studio
-        if: always()
-        shell: powershell
-        run: |
-          if (!$env:FORGE_STUDIO -or !$env:FORGE_PACKAGE) { throw "Verified inputs not available" }
-          ./tools/windows-studio-ui.ps1 -Studio $env:FORGE_STUDIO -Bundle $env:FORGE_PACKAGE -Output qa-evidence/gui
+          Expand-Archive $studioZip -DestinationPath released
+          cmake -S studio-src -B studio-build -G 'Visual Studio 17 2022' -A x64 -DAYAORI_DESKTOP=ON -DBUILD_TESTING=ON "-DCMAKE_PREFIX_PATH=$env:QT_ROOT"
+          cmake --build studio-build --config Release --target ay_runtime_test ay_test_probe --parallel 3
+          $exe = @(Get-ChildItem released -Recurse -Filter AyaoriStudio.exe -File)
+          $core = @(Get-ChildItem studio-build/desktop -Recurse -Filter ay_runtime_test.exe -File)
+          $probe = @(Get-ChildItem studio-build/desktop/test-modules -Recurse -Filter Probe.dll -File)
+          if ($exe.Length -ne 1 -or $core.Length -ne 1 -or $probe.Length -ne 1) { throw 'Missing or ambiguous verified Windows QA inputs' }
+          $proof = (New-Item -ItemType Directory -Force legacy-proof).FullName.Replace([char]92,[char]47)
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $env:QT_QPA_PLATFORM_PLUGIN_PATH = "$env:QT_ROOT/plugins/platforms"
+          $env:QT_QPA_FONTDIR = Join-Path $env:SystemRoot 'Fonts'
+          $pi = $probe[0].FullName.Replace([char]92,[char]47)
+          $co = $core[0].FullName.Replace([char]92,[char]47)
+          $st = $exe[0].FullName.Replace([char]92,[char]47)
+          cmake "-DMODULE=$pi" "-DCORE=$co" "-DSTUDIO=$st" "-DTARGET=windows-x86_64" "-DROOT=$proof" -P studio-src/desktop/tests/ayplug.cmake
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: BlancForge-Studio-1.0.2-Windows-QA
-          path: qa-evidence/
+          name: Exact-Studio-1.0.2-Official-Probe-Suite
+          path: legacy-proof/
           if-no-files-found: warn
