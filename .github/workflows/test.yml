@@ -2,7 +2,7 @@ name: Build and release Blanc Forge
 on:
   workflow_dispatch:
   push:
-    branches: [main, develop, "qa/windows-blanc-forge"]
+    branches: [main, develop]
 permissions:
   contents: read
 
