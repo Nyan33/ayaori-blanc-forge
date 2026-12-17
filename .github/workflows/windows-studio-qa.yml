@@ -11,6 +11,9 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
       - name: Record input desktop without making unsupported claims
         shell: python
         run: |
@@ -73,6 +76,12 @@ jobs:
             if (!(Test-Path "$out/$n" -PathType Leaf)) { throw "Missing Studio evidence: $n" }
           }
           Write-Host 'PASS: released Windows Studio instrument path. This did not test the separate Win32 3D window.'
+      - name: Observe and interact with the actual Win32 3D window in the released Studio
+        if: always()
+        shell: powershell
+        run: |
+          if (!$env:FORGE_STUDIO -or !$env:FORGE_PACKAGE) { throw "Verified inputs not available" }
+          ./tools/windows-studio-ui.ps1 -Studio $env:FORGE_STUDIO -Bundle $env:FORGE_PACKAGE -Output qa-evidence/gui
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
