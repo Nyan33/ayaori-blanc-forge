@@ -6,9 +6,14 @@ A 12-piece metal kit for [Ayaori Studio](https://github.com/Nyan33/ayaori), buil
 
 ## Download
 
-See the [GitHub release](https://github.com/Nyan33/ayaori-blanc-forge/releases). The supported prebuilt package is the Linux x86_64 ZIP (Qt 6.8.3 or compatible for the 3D editor). The Windows x86_64 preview is a [GitHub Actions artifact](https://github.com/Nyan33/ayaori-blanc-forge/actions), not a public release or first-run installer download. The package does not require samples, an internet connection to play, or a separate host for its 3D panel.
+See the [GitHub releases](https://github.com/Nyan33/ayaori-blanc-forge/releases).
+Version 1.0.1 provides a Windows x64 ZIP and a Linux x86_64 ZIP. The Linux
+3D editor needs Qt 6.8.3 or compatible; the Windows editor uses Win32/GDI+.
+Both packages contain the same kit as 1.0.0 and neither needs samples,
+an internet connection to play, or a separate 3D host.
 
-**First public version: 1.0.0.** It contains the same instrument and interface as the private 1.4 candidate. The new public version number does not make it an automatic upgrade from that private build.
+The first public release was 1.0.0. If you have the earlier private 1.4
+candidate, the public release is not an automatic upgrade.
 
 ## Play
 
@@ -48,11 +53,6 @@ Legacy 1.0 patches keep their parameters; the new X, Y and Seed start neutral. A
 
 Pick **Iron Pressure** under **Factory…**, or raise **Shape → Weight** manually. This is opt-in. At 0%, the factory default and older 1.1 projects produce the same PCM. The sound is voiced at the source: the kick head's fundamental and short damping are tuned together; the finite contact emphasizes the beater mid band, not all treble. The snare and tom modes shift down and favor low body motion. Metal lifetimes and chokes remain the same; only high cymbal energy is damped in the mix. Changing Weight during a tail reshapes the cymbal mix immediately via smoothing, while the drumhead voicing updates at the next strike.
 
-The private A/B uses one identical MIDI phrase including double bass at 224 BPM. A is Cold Forge; B is Iron Pressure. Both are −19 LUFS after a fixed gain trim, with no new limiter on the comparison audio. This is numerical QA, not a listening verdict. To reproduce it with FFmpeg + NumPy:
-
-```sh
-python3 tools/heavy_check.py /trusted/old/BlancForge.so build/BlancForge.ayplug/BlancForge.so     'presets/07 Iron Pressure.aypreset' comparison
-```
 
 ## Foundry Live / Coupled
 
@@ -90,7 +90,7 @@ ctest --test-dir build -C Release --output-on-failure
 python3 tools/package.py build/BlancForge.ayplug Blanc-Forge-linux.zip
 ```
 
-With a multi-config generator, e.g. Visual Studio 2022 x64, the finished package path is `build/Release/BlancForge.ayplug`. The workflow tests every package. A new version on main creates a Git tag and a GitHub Release automatically; an existing tag is never overwritten. The release includes the Linux runtime ZIP and its checksum, not a nested source archive.
+With a multi-config generator, e.g. Visual Studio 2022 x64, the finished package path is `build/Release/BlancForge.ayplug`. The workflow tests every package. A new version on main creates a Git tag and a GitHub Release automatically; an existing tag is never overwritten. The release includes the Windows and Linux runtime ZIPs and their checksums, not a nested source archive.
 
 ## License
 
