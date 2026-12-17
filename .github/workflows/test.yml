@@ -1,0 +1,118 @@
+name: Build and release Blanc Forge
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, develop]
+permissions:
+  contents: read
+
+concurrency:
+  group: blanc-forge-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-x86_64
+            bundle: build/BlancForge.ayplug
+          - os: windows-2022
+            target: windows-x86_64-preview
+            bundle: build/Release/BlancForge.ayplug
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.target == 'windows-x86_64-preview' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: Nyan33/ayaori-plugin-sdk
+          ref: 12a94ca7a45fdad83fcd5638ef783a53709d3899
+          path: sdk
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libgl1-mesa-dev libxkbcommon-dev libegl-dev
+      - if: runner.os == 'Linux'
+        id: qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06
+        with:
+          version: '6.8.3'
+          host: linux
+          arch: linux_gcc_64
+          cache: false
+      - id: version
+        shell: bash
+        run: echo "value=$(python tools/package.py --version)" >> "$GITHUB_OUTPUT"
+      - name: Compile, test and package
+        shell: pwsh
+        env:
+          QT_ROOT: ${{ steps.qt.outputs.qt-root-dir }}
+          TARGET: ${{ matrix.target }}
+          BUNDLE: ${{ matrix.bundle }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($IsWindows) {
+            $platform = @('-G', 'Visual Studio 17 2022', '-A', 'x64')
+          } else {
+            $platform = @('-G', 'Ninja')
+          }
+          $dest = "$PWD/sdk-local"
+          cmake -S sdk -B sdk-build @platform -DCMAKE_BUILD_TYPE=Release -DAY_BUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF --install-prefix "$dest"
+          cmake --build sdk-build --config Release --target install --parallel 3
+          cmake -S . -B build @platform -DCMAKE_BUILD_TYPE=Release "-DAyaoriSDK_DIR=$dest/lib/cmake/AyaoriSDK" "-DCMAKE_PREFIX_PATH=$env:QT_ROOT"
+          cmake --build build --config Release --parallel 3
+          if ($IsWindows) {
+            # No native Studio desktop session: run all non-window tests and label it preview.
+            ctest --test-dir build -C Release --output-on-failure -E '^window$'
+          } else {
+            ctest --test-dir build -C Release --output-on-failure
+          }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          python tools/package.py $env:BUNDLE "dist/BlancForge-$env:VERSION-$env:TARGET.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: BlancForge-${{ matrix.target }}
+          path: dist/BlancForge-${{ steps.version.outputs.value }}-${{ matrix.target }}.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Publish new version on main
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    needs: package
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: BlancForge-linux-x86_64
+          path: dist
+      - name: Automatically tag and publish the tested Linux ZIP
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="$(python tools/package.py --version)"
+          TAG="v${VERSION}"
+          LINUX="BlancForge-${VERSION}-linux-x86_64.zip"
+          test -f "dist/$LINUX"
+          if git ls-remote --exit-code origin "refs/tags/$TAG" >/dev/null; then
+            echo "$TAG already exists; not overwriting a published version."
+            exit 0
+          else
+            STATUS=$?
+            test "$STATUS" -eq 2
+          fi
+          (cd dist && sha256sum "$LINUX" > SHA256SUMS.txt)
+          gh release create "$TAG" "dist/$LINUX" dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Blanc Forge $VERSION" --notes "Sample-free drum instrument for Ayaori Studio. Supported prebuilt package: Linux x86_64 (Qt 6.8.3+ for the 3D editor). Windows x64 preview is kept in GitHub Actions only. Extract the entire .ayplug folder, then add its parent to the Studio plugin folders."
