@@ -6,7 +6,7 @@ A 12-piece metal kit for [Ayaori Studio](https://github.com/Nyan33/ayaori), buil
 
 ## Download
 
-See the [GitHub release](https://github.com/Nyan33/ayaori-blanc-forge/releases). Use the Linux x86_64 ZIP for the supported package, or the explicitly labeled Windows x86_64 preview. The Windows preview is not distributed through the Studio first-run catalog. The package does not require samples, an internet connection to play, or a separate host for its 3D panel.
+See the [GitHub release](https://github.com/Nyan33/ayaori-blanc-forge/releases). The supported prebuilt package is the Linux x86_64 ZIP (Qt 6.8.3 or compatible for the 3D editor). The Windows x86_64 preview is a [GitHub Actions artifact](https://github.com/Nyan33/ayaori-blanc-forge/actions), not a public release or first-run installer download. The package does not require samples, an internet connection to play, or a separate host for its 3D panel.
 
 **First public version: 1.0.0.** It contains the same instrument and interface as the private 1.4 candidate. The new public version number does not make it an automatic upgrade from that private build.
 
@@ -90,7 +90,7 @@ ctest --test-dir build -C Release --output-on-failure
 python3 tools/package.py build/BlancForge.ayplug Blanc-Forge-linux.zip
 ```
 
-With a multi-config generator, e.g. Visual Studio 2022 x64, the finished package path is `build/Release/BlancForge.ayplug`. The workflow tests every package. A new version on main creates a Git tag and a GitHub Release automatically; an existing tag is never overwritten. The release includes the runtime ZIPs and checksums, not a nested source archive.
+With a multi-config generator, e.g. Visual Studio 2022 x64, the finished package path is `build/Release/BlancForge.ayplug`. The workflow tests every package. A new version on main creates a Git tag and a GitHub Release automatically; an existing tag is never overwritten. The release includes the Linux runtime ZIP and its checksum, not a nested source archive.
 
 ## License
 

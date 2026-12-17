@@ -5,12 +5,6 @@ Studio Options > Plug-in folders, choose Apply and rescan, and add Blanc Forge
 as an instrument. Only approve builds you trust. Approve the separate editor
 when you want the playable 3D kit.
 
-Linux x86_64 is the supported build. The Windows ZIP is a preview and is not
-listed for automatic first-run installation. If replacing a private candidate,
-close Studio, remove that bundle from the scanned location (keep a backup
-elsewhere), and rescan the public copy. The plug-in ID is the same. A project
-that pinned earlier bytes will request a relink and renewed approval.
-
-See LICENSE and CREDITS.md. Corresponding source:
-https://github.com/Nyan33/ayaori-blanc-forge/releases
-
+Linux x86_64 is the supported prebuilt package. The 3D editor needs Qt 6.8.3
+or a compatible later runtime. Any Windows x64 preview is retained in
+GitHub Actions, outside GitHub Releases and the Studio installer.

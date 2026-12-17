@@ -26,8 +26,11 @@ if(BLANC_EDITOR)
     ayaori_add_editor(BlancForge TARGET ForgePanel)
 endif()
 get_target_property(package BlancForge AYAORI_PACKAGE)
-add_custom_command(TARGET BlancForge_bundle POST_BUILD COMMAND "${CMAKE_COMMAND}" -E copy_directory
-    "${CMAKE_CURRENT_SOURCE_DIR}/presets" "${package}/Presets" VERBATIM)
+file(GLOB factory_presets CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/presets/*.aypreset")
+add_custom_command(TARGET BlancForge_bundle POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${package}/Presets"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${factory_presets} "${package}/Presets"
+    VERBATIM)
 if(BUILD_TESTING)
   add_executable(make_presets tools/presets.cpp ${PROCESSOR})
   target_include_directories(make_presets PRIVATE src)
