@@ -1,0 +1,64 @@
+name: Blanc Forge Windows Studio QA
+on:
+  push:
+    branches: ['qa/windows-blanc-forge']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-probe:
+    runs-on: windows-2022
+    timeout-minutes: 16
+    steps:
+      - name: Check out the exact Studio regression suite
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: Nyan33/ayaori
+          ref: 9ca9a67fa22c3f5e4324cd07d0ca28ff889e2289
+          path: studio-src
+          persist-credentials: false
+      - name: Install the matching MSVC Qt for the official test backend
+        id: qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06
+        with:
+          version: '6.8.3'
+          host: windows
+          arch: win64_msvc2022_64
+          modules: qtmultimedia
+          cache: false
+      - name: Run every official AYPLUG smoke assertion with its actual Probe fixture
+        shell: pwsh
+        env:
+          QT_ROOT: ${{ steps.qt.outputs.qt-root-dir }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          # Studio's desktop_ayplug test checks Probe-specific low command
+          # notes and glide. A real drum instrument does not implement these.
+          # The separate Windows Studio GUI gate tests the actual release kit.
+          $studioZip = 'Studio-1.0.2.zip'
+          Invoke-WebRequest 'https://github.com/Nyan33/ayaori/releases/download/v1.0.2/AyaoriStudio-1.0.2-windows-x86_64.zip' -OutFile $studioZip
+          if ((Get-FileHash $studioZip).Hash -ne '859a1733392d57b7ede2f047b3800c140655c54d4e7c93c49fc29e8538ac72b3') { throw 'Studio SHA-256 mismatch' }
+          Expand-Archive $studioZip -DestinationPath released
+          cmake -S studio-src -B studio-build -G 'Visual Studio 17 2022' -A x64 -DAYAORI_DESKTOP=ON -DBUILD_TESTING=ON "-DCMAKE_PREFIX_PATH=$env:QT_ROOT"
+          cmake --build studio-build --config Release --target ay_runtime_test ay_test_probe --parallel 3
+          $exe = @(Get-ChildItem released -Recurse -Filter AyaoriStudio.exe -File)
+          $core = @(Get-ChildItem studio-build/desktop -Recurse -Filter ay_runtime_test.exe -File)
+          $probe = @(Get-ChildItem studio-build/desktop/test-modules -Recurse -Filter Probe.dll -File)
+          if ($exe.Length -ne 1 -or $core.Length -ne 1 -or $probe.Length -ne 1) { throw 'Missing or ambiguous verified Windows QA inputs' }
+          $proof = (New-Item -ItemType Directory -Force legacy-proof).FullName.Replace([char]92,[char]47)
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $env:QT_QPA_PLATFORM_PLUGIN_PATH = "$env:QT_ROOT/plugins/platforms"
+          $env:QT_QPA_FONTDIR = Join-Path $env:SystemRoot 'Fonts'
+          $pi = $probe[0].FullName.Replace([char]92,[char]47)
+          $co = $core[0].FullName.Replace([char]92,[char]47)
+          $st = $exe[0].FullName.Replace([char]92,[char]47)
+          cmake "-DMODULE=$pi" "-DCORE=$co" "-DSTUDIO=$st" "-DTARGET=windows-x86_64" "-DROOT=$proof" -P studio-src/desktop/tests/ayplug.cmake
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: Exact-Studio-1.0.2-Official-Probe-Suite
+          path: legacy-proof/
+          if-no-files-found: warn

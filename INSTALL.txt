@@ -5,6 +5,5 @@ Studio Options > Plug-in folders, choose Apply and rescan, and add Blanc Forge
 as an instrument. Only approve builds you trust. Approve the separate editor
 when you want the playable 3D kit.
 
-Linux x86_64 is the supported prebuilt package. The 3D editor needs Qt 6.8.3
-or a compatible later runtime. Any Windows x64 preview is retained in
-GitHub Actions, outside GitHub Releases and the Studio installer.
+Use the Windows x64 or Linux x86_64 archive for your platform.
+The 3D editor on Linux needs Qt 6.8.3 or a compatible later runtime.
